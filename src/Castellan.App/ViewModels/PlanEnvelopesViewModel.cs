@@ -18,6 +18,27 @@ public partial class EnvelopeInputRow(CategoryId categoryId, string categoryName
     public string CategoryName { get; } = categoryName;
 
     [ObservableProperty] private string _plannedAmountText = plannedAmountText;
+
+    /// <summary>
+    /// Ile na tę kategorię poszło w poprzednim miesiącu. Plan brany z sufitu rozmija się
+    /// z życiem i koperta świeci na czerwono w połowie miesiąca; kwota sprzed miesiąca
+    /// jest jedyną liczbą, którą naprawdę widać. Stąd stoi przy polu i wstawia się
+    /// jednym tapnięciem — jak pozostałe podpowiedzi na tym ekranie.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPreviousSpending))]
+    private string _previousSpendingHint = "";
+
+    public bool HasPreviousSpending => PreviousSpendingHint.Length > 0;
+
+    /// <summary>Kwota bez formatowania, gotowa do wpisania w pole.</summary>
+    public string PreviousSpendingText { get; set; } = "";
+
+    [RelayCommand]
+    private void ApplyPreviousSpending()
+    {
+        if (PreviousSpendingText.Length > 0) PlannedAmountText = PreviousSpendingText;
+    }
 }
 
 public partial class PlanEnvelopesViewModel : ObservableObject, IQueryAttributable
@@ -59,6 +80,9 @@ public partial class PlanEnvelopesViewModel : ObservableObject, IQueryAttributab
     private bool _hasPreviousIncomeHint;
 
     [ObservableProperty] private string _balanceHintDisplay = "";
+
+    [ObservableProperty] private string _previousSpendingHintDisplay = "";
+    [ObservableProperty] private bool _hasPreviousSpendingHint;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasNoIncomeHints))]
@@ -208,6 +232,17 @@ public partial class PlanEnvelopesViewModel : ObservableObject, IQueryAttributab
         return grosze / 100m;
     }
 
+    /// <summary>
+    /// Przepisuje wydatki poprzedniego miesiąca do wszystkich kopert naraz. Kategorie,
+    /// na które nic wtedy nie poszło, zostają nietknięte — wyzerowanie ich skasowałoby
+    /// plan na wydatek, który po prostu jeszcze nie wypadł (ubezpieczenie, prezenty).
+    /// </summary>
+    [RelayCommand]
+    private void ApplyAllPreviousSpending()
+    {
+        foreach (var row in Envelopes) row.ApplyPreviousSpendingCommand.Execute(null);
+    }
+
     /// <summary>Wpisuje sumę odpisów na fundusze do koperty „Rezerwy”.</summary>
     [RelayCommand]
     private void ApplyReserveHint()
@@ -240,6 +275,11 @@ public partial class PlanEnvelopesViewModel : ObservableObject, IQueryAttributab
         if (budget is not null)
             AvailableFundsText = (budget.AvailableFunds.Grosze / 100m).ToString("F2", CultureInfo.InvariantCulture);
 
+        var previousMonth = _month.Previous().ToDisplayString();
+        var spentTotal = draft.PreviousSpendingTotal;
+        HasPreviousSpendingHint = spentTotal.Grosze > 0;
+        PreviousSpendingHintDisplay = $"Wydatki z poprzedniego miesiąca: {spentTotal} — wstaw do kopert";
+
         var cats = await _categories.ListAsync(ct);
         Envelopes.Clear();
         foreach (var c in cats.Where(c => !c.IsSystem && !c.IsArchived && c.Kind == CategoryKind.Expense))
@@ -250,6 +290,11 @@ public partial class PlanEnvelopesViewModel : ObservableObject, IQueryAttributab
                 ? (existing.PlannedAmount.Grosze / 100m).ToString("F2", CultureInfo.InvariantCulture)
                 : "0";
             var row = new EnvelopeInputRow(c.Id, c.Name, amtText);
+            if (draft.PreviousSpending.TryGetValue(c.Id, out var spent))
+            {
+                row.PreviousSpendingText = (spent.Grosze / 100m).ToString("F2", CultureInfo.InvariantCulture);
+                row.PreviousSpendingHint = $"{previousMonth}: {spent} — wstaw";
+            }
             row.PropertyChanged += (_, _) => Recalculate();
             Envelopes.Add(row);
         }

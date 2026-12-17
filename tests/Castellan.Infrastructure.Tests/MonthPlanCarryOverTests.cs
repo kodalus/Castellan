@@ -40,7 +40,7 @@ public class MonthPlanCarryOverTests
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
 
-        return (db, new GetMonthPlanDraftUseCase(new MonthBudgetRepository(db)), food, fun);
+        return (db, new GetMonthPlanDraftUseCase(new MonthBudgetRepository(db), new TransactionRepository(db)), food, fun);
     }
 
     private static async Task PlanAsync(

@@ -98,12 +98,28 @@
             <!-- ===== Koperty ===== -->
             <Label Text="Koperty" Style="{StaticResource SectionHeader}" />
 
+            <!-- Plan brany z sufitu rozmija się z życiem. Kwota sprzed miesiąca jest
+                 jedyną liczbą, którą naprawdę widać, więc stoi przy każdym polu i
+                 wstawia się tapnięciem; ten przycisk robi to samo dla wszystkich naraz. -->
+            <Button Text="{Binding PreviousSpendingHintDisplay}"
+                    Command="{Binding ApplyAllPreviousSpendingCommand}"
+                    IsVisible="{Binding HasPreviousSpendingHint}"
+                    Style="{StaticResource GhostButton}" HorizontalOptions="Fill" />
+
             <VerticalStackLayout BindableLayout.ItemsSource="{Binding Envelopes}">
                 <BindableLayout.ItemTemplate>
                     <DataTemplate x:DataType="vm:EnvelopeInputRow">
                         <Grid ColumnDefinitions="*,Auto" Padding="0,6" ColumnSpacing="12">
-                            <Label Grid.Column="0" Text="{Binding CategoryName}"
-                                   Style="{StaticResource RowTitle}" VerticalOptions="Center" />
+                            <VerticalStackLayout Grid.Column="0" Spacing="1" VerticalOptions="Center">
+                                <Label Text="{Binding CategoryName}" Style="{StaticResource RowTitle}" />
+                                <Label Text="{Binding PreviousSpendingHint}"
+                                       Style="{StaticResource BrassCaption}"
+                                       IsVisible="{Binding HasPreviousSpending}">
+                                    <Label.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding ApplyPreviousSpendingCommand}" />
+                                    </Label.GestureRecognizers>
+                                </Label>
+                            </VerticalStackLayout>
                             <Entry Grid.Column="1" Text="{Binding PlannedAmountText, Mode=TwoWay}"
                                    Keyboard="Numeric" WidthRequest="110"
                                    HorizontalTextAlignment="End" />
