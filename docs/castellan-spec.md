@@ -1080,6 +1080,30 @@ zakłada tego aktywa sama, bo nie zna wartości nieruchomości i nie ma jej ską
 (brak sieci z założenia, 3.2). Przewodnik mówi wprost, że rzecz kupioną na kredyt trzeba
 dodać jako aktywo o płynności `Slow`.
 
+### 11.9 Plan z wydatków poprzedniego miesiąca
+
+Plan brany z sufitu rozmija się z życiem i koperta świeci na czerwono w połowie miesiąca.
+Kwota sprzed miesiąca jest jedyną liczbą, którą naprawdę widać, więc `GetMonthPlanDraftUseCase`
+zwraca obok planu także wydatki poprzedniego miesiąca, kategoria po kategorii. Ekran
+planowania stawia je przy każdym polu (tapnięcie wstawia) i daje jeden przycisk
+wstawiający wszystkie naraz.
+
+Definicja jest DOKŁADNIE ta sama co kwota w kopercie (`GetMonthOverviewUseCase`): suma
+nieodrzuconych transakcji kategorii, ze zmienionym znakiem. Inaczej plan ustawiony
+„dokładnie na tyle, ile wydałam" i tak pokazywałby przekroczenie albo niedobór.
+
+Dwie rzeczy celowo wypadają:
+
+- **Kategorie na plusie** — sam zwrot, pieniądze wyjęte z rezerw. Wydatek ujemny nie jest
+  kwotą, którą da się zaplanować, a `PlanMonthUseCase` i tak pomija koperty `<= 0`.
+- **Kategorie bez wydatków** przy wstawianiu zbiorczym zostają nietknięte. Wyzerowanie ich
+  skasowałoby plan na wydatek, który po prostu jeszcze nie wypadł (ubezpieczenie, prezenty).
+
+Podpowiedź pojawia się także wtedy, gdy miesiąc jest już zaplanowany — w odróżnieniu od
+przepisywania planu z poprzedniego miesiąca, które wtedy milknie (5.5). Różnica wynika
+z tego, kto podejmuje decyzję: przepisanie planu dzieje się samo i mogłoby po cichu
+nadpisać kopertę świadomie ustawioną na zero, a podpowiedź czeka na tapnięcie.
+
 ---
 
 ## 12. Etapy szczegółowo

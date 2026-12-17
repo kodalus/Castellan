@@ -23,7 +23,7 @@ Pełny przewodnik po działaniu aplikacji jest **w niej samej** — zakładka **
 |--------|---------|
 | Konta | Konta rozliczeniowe i oszczędnościowe, uzgadnianie salda z bankiem |
 | Transakcje | Ręczne, z powiadomień i z uzgodnienia; kategorie, reguły, przelewy wewnętrzne; wyszukiwanie po całej historii |
-| Koperty | Plan miesiąca — podział dostępnych środków na kategorie; stuknięcie koperty otwiera jej transakcje |
+| Koperty | Plan miesiąca — podział dostępnych środków na kategorie, z wydatkami poprzedniego miesiąca jako podpowiedzią przy każdej kopercie; stuknięcie koperty otwiera jej transakcje |
 | Przychody | Plan kontra faktyczne wpływy z każdego źródła |
 | Skrzynka | Nieprzypisane transakcje i propozycje przelewów do rozstrzygnięcia |
 | Fundusze | Cel i termin, rata liczona na wypłaty, pokrywanie wydatków z odłożonych pieniędzy; fundusz otwarty (bez terminu) dla poduszki bezpieczeństwa |
