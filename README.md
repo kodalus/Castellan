@@ -22,7 +22,7 @@ Pełny przewodnik po działaniu aplikacji jest **w niej samej** — zakładka **
 | Obszar | Co robi |
 |--------|---------|
 | Konta | Konta rozliczeniowe i oszczędnościowe, uzgadnianie salda z bankiem |
-| Transakcje | Ręczne, z powiadomień i z uzgodnienia; kategorie, reguły, przelewy wewnętrzne; wyszukiwanie po całej historii |
+| Transakcje | Ręczne, z powiadomień i z uzgodnienia; kategorie, reguły, przelewy wewnętrzne; wyszukiwanie po całej historii; audyt kwot względem treści powiadomień |
 | Koperty | Plan miesiąca — podział dostępnych środków na kategorie, z wydatkami poprzedniego miesiąca jako podpowiedzią przy każdej kopercie; stuknięcie koperty otwiera jej transakcje |
 | Przychody | Plan kontra faktyczne wpływy z każdego źródła |
 | Skrzynka | Nieprzypisane transakcje i propozycje przelewów do rozstrzygnięcia |
@@ -60,6 +60,8 @@ Blokada autoryzacyjna zastąpiona późniejszym właściwym obciążeniem zostaj
 **Przelew na konto oszczędnościowe jest wyjątkiem** — kryje dwa różne zdarzenia, których aplikacja nie rozróżni: przekładanie pieniędzy (budżet bez zmian) albo odkładanie na rezerwę (pieniądze przestają być do wydania, dokładnie jak zakup). Rozstrzyga użytkownik. Noga obciążająca kopertę „Rezerwy" zostaje zwykłym wydatkiem, druga jest wykluczana jak każdy przelew, ale obie dzielą `TransferGroupId` i giną razem.
 
 Rodzaj zapisanego przelewu da się zmienić później — przekładanie / odkładanie / wyjmowanie odłożonych — razem z saldem wskazanego funduszu. Bez tego jedyną drogą do poprawienia jednego kliknięcia było skasowanie przelewu i wpisanie go od nowa.
+
+**Surowe treści powiadomień zostają w bazie**, więc po poprawce parsera da się je odczytać ponownie i porównać z kwotami zapisanych transakcji — Transakcje → trzy kropki → „Sprawdź kwoty z powiadomień". To raport, nie naprawa: poprawianie jest pojedyncze i ręczne, bo różnica wobec powiadomienia bywa świadoma (płatność rozbita, częściowo zwrócona). Wierszy powiązanych z funduszem albo przelewem nie da się poprawić stąd — tam kwota ma skutki poza samą transakcją.
 
 **Saldo funduszu jest liczbą zapisaną**, nie wyliczaną z transakcji: część wpłat nie ma za sobą transakcji (odsetki, pieniądze odłożone przed założeniem funduszu). Dlatego każda wpłata wywołana transakcją zostawia w niej `ReserveFundId` i cofa się razem z nią — skasowanie przelewu, zmiana jego rodzaju i usunięcie wydatku pokrytego z funduszu poprawiają saldo funduszu.
 

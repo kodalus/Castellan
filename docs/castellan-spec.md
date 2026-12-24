@@ -598,9 +598,22 @@ Jedna klasa na scenariusz. Nazewnictwo: `<Czasownik><Rzeczownik>UseCase`.
 | `ApplyDebtPaymentUseCase` | 7 | zobowiązanie, kwota → tylko niższe saldo |
 | `SimulateDebtPayoffUseCase` | 7 | budżet miesięczny → kolejność spłaty i data wyjścia na zero |
 | `GetMonthlyStatsUseCase` | — | — → sześć miesięcy wydatków i przychodów |
+| `CreateTransferUseCase` | 3 | konto źródłowe, docelowe, kwota, data, rodzaj → dwie nogi z jednym `TransferGroupId` |
+| `ReclassifyTransferUseCase` | — | dowolna noga, nowy rodzaj, fundusz → obie nogi i saldo funduszu (11.2) |
+| `CheckBalanceImpactUseCase` | — | lista (konto, data) → te wpisy, które nie ruszą salda (11.5) |
+| `AuditNotificationAmountsUseCase` | — | — → rozbieżności między kwotą zapisaną a treścią powiadomienia (11.1b) |
+| `CorrectTransactionAmountUseCase` | — | `TransactionId`, kwota → void; odrzuca transakcje wykluczone z obliczeń |
+| `GetCategoryTransactionsUseCase` | — | kategoria, miesiąc, liczba miesięcy → wiersze z podpisem i suma |
+| `GetMonthPlanDraftUseCase` | — | miesiąc → plan, plan do przepisania, wydatki poprzedniego miesiąca (11.9) |
+| `MoveBetweenFundsUseCase` | 4 | fundusz źródłowy, docelowy, kwota → dwa salda, zero transakcji |
+| `CloseFundUseCase` | 4 | fundusz, co z resztą salda → fundusz zamknięty z nietkniętą historią |
 
-Nazwy w tej tabeli były pierwotnie zgadywane; powyższa lista odpowiada plikom w
-`Castellan.Application/UseCases/`. `GetDashboardUseCase`, `GetInboxUseCase`,
+Tabela wymienia scenariusze niosące regułę. Pominięte są proste operacje na kartotekach
+(`CreateAccountUseCase`, `UpdateFundUseCase`, `DeleteAssetUseCase` i reszta tej rodziny):
+nie ma w nich decyzji do opisania, a wyliczenie wszystkich dwudziestu kilku zamieniłoby
+tabelę w spis katalogu, który i tak rozjeżdżałby się przy każdej następnej zmianie.
+
+Nazwy były pierwotnie zgadywane. `GetDashboardUseCase`, `GetInboxUseCase`,
 `AccrueFundsForMonthUseCase` i `GetRunwayUseCase` nie powstały: pierwsze dwa okazały
 się zbędne (ekran główny składa `GetMonthOverviewUseCase` z przeglądem długu, a
 skrzynka czyta transakcje `Unsorted` prosto z repozytorium), trzeci odpadł wraz ze
@@ -611,6 +624,21 @@ saldo, `ApplyDebtPaymentUseCase` tylko obniża saldo. Drugi obsługuje sytuację
 wydatek już istnieje — został wpisany ręcznie albo złapany z powiadomienia — a
 użytkownik dopiero teraz wskazuje, którego kredytu dotyczył. Użycie tam pierwszego
 zdublowałoby wydatek.
+
+### 8.1 Serwisy bezstanowe
+
+Obok use case'ów leży `Castellan.Application/Services/` — reguły bez wejścia/wyjścia,
+czyste funkcje, każda pokryta testami bez bazy danych. Wyniesione z use case'ów dlatego,
+że każdej używa po kilka miejsc naraz, a rozejście się takich kopii byłoby niewidoczne:
+ta sama reguła dawałaby dwie różne odpowiedzi na dwóch ekranach.
+
+| Serwis | Reguła |
+|---|---|
+| `MerchantKeyNormalizer` | nazwa sprzedawcy → klucz do reguł i deduplikacji (11.3) |
+| `RefundAccounting` | czy ta transakcja jest zwrotem kosztów (11.3a) |
+| `TransactionSearch` | czy wiersz pasuje do tekstu z lupki (11.10) |
+| `ManualEntryDateResolver` | data z kalendarza → moment zapisu: „dziś" dostaje aktualny czas, dzień wsteczny koniec dnia (11.5) |
+| `MonthCursor` | miesiąc pokazywany na ekranie, chodzący za kalendarzem do pierwszego ręcznego przełączenia |
 
 ---
 
@@ -675,7 +703,7 @@ trzema kropkami — stąd kolejność jest decyzją, nie przypadkiem.
 |---|---|
 | Główna | „pozostało do wydania" jako jedyna wielka liczba; środki i do przydzielenia jako kafelki; pasek długu; lista kopert (stuknięcie otwiera transakcje tej koperty); ostrzeżenie o kondycji przechwytywania |
 | Konta | lista kont z obliczonym saldem, „ustaw domyślne", „uzgodnij" |
-| Transakcje | lista miesiąca; lupka z wyszukiwaniem; przeciągnięcie odsłania „z funduszu" i „usuń"; menu wiersza ma też „zmień rodzaj przelewu"; pod trzema kropkami przelew, reguły, kategorie |
+| Transakcje | lista miesiąca; lupka z wyszukiwaniem; przeciągnięcie odsłania „z funduszu" i „usuń"; menu wiersza ma też „zmień rodzaj przelewu"; pod trzema kropkami przelew, reguły, kategorie, audyt kwot z powiadomień |
 | Koperty | trzy kafelki miesiąca plus lista WSZYSTKICH kategorii wydatkowych z paskami; „Planuj" |
 | Skrzynka | wybór trybu przechwytywania; propozycje przelewów; transakcje `Unsorted` |
 | Fundusze | dzień wypłaty; suma odpisów; cel, termin, zgromadzone, rata, wskaźnik opóźnienia |
@@ -817,6 +845,33 @@ braku transakcji to dokładnie ten przypadek, o którym trzeba wiedzieć.
 
 Odczytywana jest sama kwota, bez znaku: kierunku w nierozpoznanej treści z definicji nie
 znamy, a przy ręcznym wpisie i tak wybiera się wydatek albo wpływ.
+
+### 11.1b Audyt kwot z powiadomień
+
+Parser bywa poprawiany po fakcie — bank zmienił brzmienie komunikatu albo wzorzec łapał
+kwotę niedokładnie. Transakcje założone przed poprawką zostają z błędną kwotą i nic ich
+nie zgłasza: w historii wyglądają zwyczajnie, a jedyny dowód leży w surowej treści
+powiadomienia (5.8), której nikt nie ogląda.
+
+`AuditNotificationAmountsUseCase` czyta zachowane treści, parsuje je ponownie AKTUALNYM
+kodem i porównuje wynik z kwotą zapisanej transakcji:
+
+```
+Różnica = KwotaZPowiadomienia − KwotaZapisana, pokazywane gdy Różnica ≠ 0
+```
+
+Lista idzie malejąco po module różnicy — największy błąd jest najpilniejszy.
+
+**To raport, nie naprawa.** Poprawianie jest pojedyncze i zawsze ręczne
+(`CorrectTransactionAmountUseCase`, ustawia wyłącznie kwotę). Hurtowe „popraw wszystko"
+byłoby błędem, bo wiersz na liście nie dowodzi pomyłki: kwotę można było zmienić
+świadomie — płatność rozbita, częściowo zwrócona — i wtedy różnica wobec powiadomienia
+jest prawidłowa.
+
+Transakcje wykluczone z obliczeń (przelewy, zastąpione autoryzacje, wydatki pokryte
+z funduszu) są pokazywane BEZ przycisku. Ich kwota ma skutki poza samą transakcją —
+saldo funduszu albo druga noga przelewu — a jedno tapnięcie nie ma prawa rozjeżdżać
+danych w miejscu, którego użytkownik w tym momencie nie widzi.
 
 ### 11.2 Scalanie przelewów (etap 3)
 
@@ -1104,6 +1159,35 @@ przepisywania planu z poprzedniego miesiąca, które wtedy milknie (5.5). Różn
 z tego, kto podejmuje decyzję: przepisanie planu dzieje się samo i mogłoby po cichu
 nadpisać kopertę świadomie ustawioną na zero, a podpowiedź czeka na tapnięcie.
 
+### 11.10 Wyszukiwanie transakcji
+
+Lupka na liście transakcji. Dopasowanie liczy `TransactionSearch.Matches` — czysta
+funkcja, więc reguły dają się sprawdzić bez bazy i bez ekranu.
+
+1. **Wszystkie słowa muszą pasować, kolejność nie.** Zapytanie jest dzielone po spacjach
+   i każdy kawałek musi wystąpić w wierszu. „lidl 56" znajdzie zakup w Lidlu za 56 zł,
+   choć te dwa kawałki stoją w wierszu daleko od siebie i w odwrotnej kolejności.
+   Dopasowanie całego zapytania jako jednego ciągu wymagałoby pamiętania, co stoi obok
+   czego — czyli dokładnie tego, czego aplikacji wymagać nie wolno (1.2).
+2. **Ogonki nie mają znaczenia w żadną stronę.** Zapytanie i wiersz przechodzą przez
+   `FormD` z odrzuceniem znaków łączących, więc „ortopede" znajdzie „ortopedę", a
+   „ortopedę" znajdzie „ortopede". „ł" trzeba podmienić osobno: jako jedyna polska
+   litera nie rozkłada się na literę i znak diakrytyczny, więc normalizacja Unicode jej
+   nie rusza.
+3. **Kropka i przecinek to ten sam znak.** Kwotę widać jako „56,81", ale wpisuje się
+   zwykle „56.81"; przy dacie „19.11" jest odwrotnie.
+
+**Przeszukiwane jest to, co widać w wierszu**: data, nazwa kategorii, notatka i kwota —
+wszystkie w postaci wyświetlanej, nie surowej. Każdy wynik da się dzięki temu wzrokowo
+powiązać z zapytaniem; trafienie po polu niewidocznym na ekranie (`MerchantKey`,
+identyfikator) wyglądałoby na wiersz wzięty znikąd.
+
+Przełącznik „Cała historia" wychodzi poza bieżący miesiąc (`ListAllAsync`, sortowanie po
+stronie klienta — SQLite nie tłumaczy porządku po `DateTimeOffset`). Pasek miesiąca
+znika wtedy z ekranu, bo twierdziłby, że pokazuje listopad, pokazując wyniki z sierpnia.
+Zwinięcie lupki kasuje tekst: lista z niewidocznym filtrem wyglądałaby na kompletną, a to
+ta sama klasa błędu co milczące pominięcie salda (11.5).
+
 ---
 
 ## 12. Etapy szczegółowo
@@ -1189,6 +1273,7 @@ po aplikacji jako zakładka „Pomoc"; wybór trybu przechwytywania.
 | Infrastructure | konfiguracje EF, konwertery, migracje | xUnit + SQLite na pliku tymczasowym |
 | Parsery | rzeczywiste teksty powiadomień obu banków: zakup, online, przelew, autoryzacja, obciążenie | xUnit, testy tabelaryczne |
 | Algorytmy | deduplikacja i scalanie przelewów na skonstruowanych zestawach, w tym fałszywe trafienia | xUnit |
+| Regresje | zgłoszone usterki: granica uzgodnienia, cofanie salda funduszu przy kasowaniu, zmiana rodzaju przelewu, podpis wiersza, rozbicie koperty, podpowiedź z poprzedniego miesiąca | xUnit + SQLite |
 
 Testcontainers nie jest potrzebny: brak zewnętrznych zależności. Baza in-memory
 odpadła — nie odtwarza zachowania migracji ani konwerterów typów, a to właśnie one
@@ -1196,6 +1281,13 @@ są tu przedmiotem testu. Każdy test zakłada plik w katalogu tymczasowym, wyko
 nim `Database.Migrate()` i kasuje go w `finally` po `SqliteConnection.ClearAllPools()`.
 
 Obowiązkowe testy negatywne: planowanie powyżej środków; uzgodnienie z dodatnią rozbieżnością; podwójne powiadomienie; przelew między własnymi kontami z równymi kwotami; powiadomienie nieznanego formatu.
+
+**Każda nowa reguła sprawdzona przez cofnięcie poprawki.** Test przechodzący od pierwszego
+uruchomienia nie dowodzi niczego — mógł przechodzić tak samo przed zmianą. Dlatego po
+napisaniu testu poprawka jest tymczasowo cofana i test MUSI zgasnąć; dopiero wtedy
+wiadomo, że pilnuje tego, czego trzeba. Ta kolejność wykryła brak wspólnego
+`TransferGroupId` na nogach przelewu rezerwowego (11.2): test miał sprawdzać cofanie salda
+funduszu przy kasowaniu, a nie przeszedł z zupełnie innego powodu.
 
 ---
 
